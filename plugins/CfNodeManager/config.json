@@ -1,0 +1,220 @@
+{
+    "name": "Cloudflare 多账号节点管理",
+    "code": "cf_node_manager",
+    "version": "2.0.0",
+    "description": "管理多个 Cloudflare 账号与域名节点，自动部署 edgetunnel Worker 并对接 Xboard 节点、订阅与流量统计",
+    "author": "ColdCoffee",
+    "type": "feature",
+    "require": {
+        "xboard": ">=1.0.0"
+    },
+    "config": {
+        "xb_base": {
+            "type": "string",
+            "default": "https://your-xboard.example.com",
+            "label": "Xboard 回调基址",
+            "description": "Worker 调用 Xboard /api/v2/server/* 的基址，建议使用 HTTPS"
+        },
+        "xb_auth_ttl": {
+            "type": "number",
+            "default": 15,
+            "label": "授权缓存秒数",
+            "description": "Worker 缓存 /api/v2/server/user 授权表的秒数，默认 15"
+        },
+        "xb_auth_stale_max": {
+            "type": "number",
+            "default": 60,
+            "label": "授权陈旧上限秒数",
+            "description": "Xboard 短暂不可用时允许继续使用旧授权表的最长秒数，默认 60"
+        },
+        "xb_flush_bytes": {
+            "type": "number",
+            "default": 1048576,
+            "label": "流量冲刷阈值（字节）",
+            "description": "Worker 按此字节阈值向 Xboard 上报一次流量，默认 1048576"
+        },
+        "worker_compat_date": {
+            "type": "string",
+            "default": "2025-11-04",
+            "label": "Worker compatibility_date",
+            "description": "上传 Worker 时使用的 compatibility_date"
+        }
+    },
+    "admin_menus": [
+        {
+            "id": "nodes",
+            "title": "CF 账号与节点",
+            "path": "manager",
+            "icon": "settings",
+            "label": "v2",
+            "description": "管理 Cloudflare 账号、域名节点与 edgetunnel Worker 部署"
+        }
+    ],
+    "admin_crud": {
+        "manager": {
+            "title": "CF 账号与节点",
+            "description": "每条记录对应一个 Cloudflare 账号、一个域名和一个 Xboard VLESS 节点。创建后自动入队部署；若部署失败可编辑记录后保存重试。",
+            "id_field": "id",
+            "api": {
+                "list": "/plugin/cf_node_manager/records",
+                "save": "/plugin/cf_node_manager/save",
+                "delete": "/plugin/cf_node_manager/delete"
+            },
+            "columns": [
+                {
+                    "key": "id",
+                    "title": "ID",
+                    "type": "number",
+                    "sortable": true,
+                    "width": 70
+                },
+                {
+                    "key": "account_name",
+                    "title": "账号别名",
+                    "type": "string",
+                    "searchable": true
+                },
+                {
+                    "key": "zone_name",
+                    "title": "Zone",
+                    "type": "string",
+                    "searchable": true
+                },
+                {
+                    "key": "hostname",
+                    "title": "节点域名",
+                    "type": "string",
+                    "searchable": true
+                },
+                {
+                    "key": "xboard_server_id",
+                    "title": "Xboard 节点",
+                    "type": "number",
+                    "sortable": true,
+                    "width": 110
+                },
+                {
+                    "key": "deploy_status",
+                    "title": "部署状态",
+                    "type": "tag",
+                    "options": [
+                        {
+                            "value": "pending",
+                            "label": "等待部署",
+                            "variant": "secondary"
+                        },
+                        {
+                            "value": "deploying",
+                            "label": "部署中",
+                            "variant": "outline"
+                        },
+                        {
+                            "value": "active",
+                            "label": "已部署",
+                            "variant": "default"
+                        },
+                        {
+                            "value": "failed",
+                            "label": "失败",
+                            "variant": "destructive"
+                        },
+                        {
+                            "value": "deleting",
+                            "label": "清理中",
+                            "variant": "outline"
+                        }
+                    ]
+                },
+                {
+                    "key": "node_online",
+                    "title": "在线",
+                    "type": "boolean",
+                    "width": 80
+                },
+                {
+                    "key": "online_users",
+                    "title": "在线人数",
+                    "type": "number",
+                    "width": 100
+                },
+                {
+                    "key": "last_error",
+                    "title": "最近错误",
+                    "type": "string"
+                },
+                {
+                    "key": "updated_at",
+                    "title": "更新时间",
+                    "type": "datetime",
+                    "sortable": true
+                }
+            ],
+            "form": {
+                "account_name": {
+                    "type": "string",
+                    "label": "Cloudflare 账号别名",
+                    "placeholder": "例如：主力账号",
+                    "description": "仅用于后台识别，每个 Cloudflare 账号只能添加一个域名节点",
+                    "required": true
+                },
+                "cf_token": {
+                    "type": "string",
+                    "label": "Cloudflare API Token",
+                    "placeholder": "创建时必填；编辑时留空表示不修改",
+                    "description": "需要 Workers Scripts:Edit、Workers KV Storage:Edit、Account 读取、Zone:Read 以及自定义域/路由所需权限；保存后加密存储，不会回显"
+                },
+                "cf_account_id": {
+                    "type": "string",
+                    "label": "Cloudflare Account ID（可选）",
+                    "placeholder": "令牌可访问多个账号时填写",
+                    "description": "留空则自动取令牌唯一可访问的账号；创建后不可修改"
+                },
+                "zone_name": {
+                    "type": "string",
+                    "label": "Cloudflare 域名（Zone）",
+                    "placeholder": "example.com",
+                    "description": "该域名需已接入对应 Cloudflare 账号且状态为 active；创建后不可修改",
+                    "required": true
+                },
+                "hostname": {
+                    "type": "string",
+                    "label": "节点主机名",
+                    "placeholder": "node.example.com 或 example.com",
+                    "description": "必须是该 Zone 下的主机名，将绑定为 Worker 自定义域；创建后不可修改",
+                    "required": true
+                },
+                "node_name": {
+                    "type": "string",
+                    "label": "Xboard 节点名称",
+                    "placeholder": "CF-账号名-VLESS",
+                    "required": true
+                },
+                "group_ids": {
+                    "type": "string",
+                    "label": "Xboard 权限组 ID",
+                    "placeholder": "1",
+                    "value": "1",
+                    "description": "多个权限组用逗号分隔，例如 1,2；用于控制哪些套餐用户可以在订阅里看到该节点",
+                    "required": true
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "label": "启用节点",
+                    "description": "关闭后该节点在 Xboard 订阅中隐藏",
+                    "value": true
+                },
+                "redeploy_now": {
+                    "type": "boolean",
+                    "label": "保存后立即重新部署 Worker",
+                    "description": "仅编辑时生效，用于部署失败重试、模板升级或配置刷新",
+                    "value": false
+                }
+            },
+            "actions": {
+                "create": true,
+                "edit": true,
+                "delete": true
+            }
+        }
+    }
+}

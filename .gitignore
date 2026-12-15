@@ -1,0 +1,22 @@
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+cf_token.txt
+admin_password.txt
+server_token
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.rdb
+xboard-full-*.tar.gz
+*.pem
+*.key
+
+# Dependencies and caches
+node_modules/
+vendor/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
