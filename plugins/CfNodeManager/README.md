@@ -9,7 +9,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 - 1 个 Cloudflare 账号（`cf_accounts`，`cf_account_id` 唯一）
 - 1 个已接入该账号的域名 Zone
 - 1 个主机名 / Worker Custom Domain
-- 1 个 Cloudflare KV Namespace、1 个 Worker 脚本、1 个每分钟 Cron 心跳
+- 1 个 Cloudflare KV Namespace、1 个 Worker 脚本、1 个 Cron 心跳（默认每 3 分钟）
 - 1 个 Xboard `v2_server` VLESS 节点
 
 同一 Cloudflare 账号不能重复添加第二条记录；同一主机名、同一 Zone 主机名也不允许冲突。
@@ -20,11 +20,11 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 2. 安装 `cf_node_manager`，然后启用
 3. （完整版自定义页面启用）在 Xboard 的 `resources/views/admin.blade.php` 的 `</head>` 前注入侧边栏跳转脚本，或使用仓库提供的 `xboard-overrides/admin.blade.php` 覆写文件挂载到 `/www/resources/views/admin.blade.php`；然后刷新管理后台
 4. 左侧菜单出现「CF 账号与节点」：完整版会跳转到插件独立管理页面 `/{secure_path}/cf-node-manager`；未注入脚本时降级到原生通用 CRUD 页面
-5. 先确认 Xboard 系统设置已配置 `server_token`，并确认插件配置里的 `xb_base` 是 Worker 可访问的 Xboard HTTPS 基址（默认占位值 `https://your-xboard.example.com`，部署时请改为自己的 Xboard HTTPS 地址）
+5. 先确认 Xboard 系统设置已配置 `server_token`，并确认插件配置里的 `xb_base` 是 Worker 可访问的 Xboard HTTPS 基址（请填写实际可访问的地址）
 
 ## 管理页面
 
-### 完整版自定义页面（v2.0.0）
+### 完整版自定义页面（v2.1.0）
 
 独立页面路由：`/{secure_path}/cf-node-manager`（默认 `/<后台路径>/cf-node-manager`）。页面包含：
 
@@ -74,8 +74,8 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 1. 创建 Xboard `v2_server` VLESS 节点（初始禁用）
 2. 创建（或复用）Cloudflare KV Namespace
-3. 上传 Worker 脚本（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN`）
-4. 设置并回读确认 Cron `* * * * *`
+3. 上传 Worker 脚本（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_STATUS_INTERVAL`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN`）
+4. 设置并回读确认 Cron `*/3 * * * *`
 5. 绑定 Worker Custom Domain
 6. 完成后启用 Xboard 节点（按记录 `enabled` 决定 `enabled/show`）
 
@@ -89,10 +89,12 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 ## 插件配置项
 
-- `xb_base`：Worker 调用的 Xboard 基址（建议 HTTPS；默认占位值，部署时请改为自己的 Xboard HTTPS 地址）
-- `xb_auth_ttl`：授权表缓存秒数，默认 15
-- `xb_auth_stale_max`：旧授权表最长容忍秒数，默认 60
-- `xb_flush_bytes`：流量冲刷阈值，默认 1048576
+- `xb_base`：Worker 调用的 Xboard 基址（建议 HTTPS；请填写实际可访问的地址）
+- `xb_auth_ttl`：Worker 授权表缓存秒数，默认 `60`（吊销/到期最晚延迟约 60 秒生效）
+- `xb_auth_stale_max`：Xboard 不可用时旧授权表最长容忍秒数，默认 `180`
+- `xb_status_interval`：Worker 在线状态心跳秒数，默认 `120`（Xboard 在线状态 TTL 同步为 300 秒）
+- `worker_cron`：Worker 的 Cron 心跳表达式，默认 `*/3 * * * *`（每 3 分钟一次，仍小于 Xboard 300 秒离线判定阈值）
+- `xb_flush_bytes`：流量冲刷阈值，默认 `1048576`
 - `worker_compat_date`：Worker `compatibility_date`，默认 `2025-11-04`
 
 ## 日志与排查

@@ -9,7 +9,15 @@ const Xboard最近在线状态 = new Map();
 let Xboard状态上报链 = Promise.resolve();
 let Xboard状态定时器 = null;
 let Xboard状态定时器到期 = 0;
-const Xboard状态心跳间隔 = 60000;
+let Xboard状态定时器环境 = null;
+let Xboard状态定时器上下文 = null;
+const Xboard状态心跳切片 = 30000;
+const Xboard默认状态心跳间隔 = 120000;
+function Xboard状态心跳毫秒(env) {
+	const seconds = Number(env && env.XB_STATUS_INTERVAL);
+	if (!Number.isFinite(seconds) || seconds <= 0) return Xboard默认状态心跳间隔;
+	return Math.max(30000, Math.round(seconds * 1000));
+}
 let SOCKS5白名单 = ['*tapecontent.net', '*cloudatacdn.com', '*loadshare.org', '*cdn-centaurus.com', 'scholar.google.com'];
 const Pages静态页面 = 'https://edt-pages.github.io', EDT_版本号 = Number(String(Version).replace(/\D+/g, ''));
 ///////////////////////////////////////////////////////全局常量和工具函数///////////////////////////////////////////////
@@ -174,7 +182,7 @@ function Xboard状态上报(env, ctx, 快照, force) {
 	for (const [uid, st] of 快照) {
 		const ipKey = st.ips.slice().sort().join(',');
 		const prev = Xboard最近在线状态.get(uid);
-		if (!prev || prev.ipKey !== ipKey || now - prev.at >= Xboard状态心跳间隔) 需上报 = true;
+		if (!prev || prev.ipKey !== ipKey || now - prev.at >= Xboard状态心跳毫秒(env)) 需上报 = true;
 	}
 	if (!需上报) return;
 	const alive = {}, online = {};
@@ -217,6 +225,33 @@ function Xboard状态上报(env, ctx, 快照, force) {
 	Xboard等待(ctx, task);
 }
 
+function Xboard调度状态心跳() {
+	if (Xboard状态定时器 !== null) return;
+	if (!Xboard活跃连接.size || Xboard状态定时器到期 <= 0) {
+		Xboard状态定时器到期 = 0;
+		return;
+	}
+	const remaining = Math.max(0, Xboard状态定时器到期 - Date.now());
+	const wait = Math.min(remaining, Xboard状态心跳切片);
+	Xboard状态定时器 = setTimeout(() => {
+		Xboard状态定时器 = null;
+		if (!Xboard活跃连接.size || Xboard状态定时器到期 <= 0) {
+			Xboard状态定时器到期 = 0;
+			return;
+		}
+		const now = Date.now();
+		if (now < Xboard状态定时器到期) {
+			Xboard调度状态心跳();
+			return;
+		}
+		const env = Xboard状态定时器环境;
+		const ctx = Xboard状态定时器上下文;
+		Xboard状态定时器到期 = now + Xboard状态心跳毫秒(env);
+		Xboard状态上报(env, ctx, Xboard活跃快照(), true);
+		Xboard调度状态心跳();
+	}, wait);
+}
+
 function Xboard安排状态心跳(env, ctx, delay) {
 	if (!Xboard活跃连接.size) return;
 	const due = Date.now() + Math.max(0, delay);
@@ -226,13 +261,9 @@ function Xboard安排状态心跳(env, ctx, delay) {
 		Xboard状态定时器 = null;
 	}
 	Xboard状态定时器到期 = due;
-	Xboard状态定时器 = setTimeout(() => {
-		Xboard状态定时器 = null;
-		Xboard状态定时器到期 = 0;
-		const 快照 = Xboard活跃快照();
-		Xboard状态上报(env, ctx, 快照, true);
-		Xboard安排状态心跳(env, ctx, Xboard状态心跳间隔);
-	}, Math.max(0, delay));
+	Xboard状态定时器环境 = env;
+	Xboard状态定时器上下文 = ctx;
+	Xboard调度状态心跳();
 }
 
 function Xboard登记活跃连接(计量, request) {
@@ -250,7 +281,7 @@ function Xboard登记活跃连接(计量, request) {
 	st.conns += 1;
 	st.ips.set(ip, (st.ips.get(ip) || 0) + 1);
 	Xboard状态上报(计量.env, 计量.ctx, Xboard活跃快照(), false);
-	Xboard安排状态心跳(计量.env, 计量.ctx, Xboard状态心跳间隔);
+	Xboard安排状态心跳(计量.env, 计量.ctx, Xboard状态心跳毫秒(计量.env));
 }
 
 function Xboard注销活跃连接(计量) {

@@ -47,7 +47,7 @@ Xboard 原生节点 API /api/v2/server/{user,push,report}
 | `kv_namespace_id` | Cloudflare KV Namespace ID |
 | `worker_admin_ciphertext` | Worker `ADMIN` 密码加密值 |
 | `xboard_server_id` | 对应 `v2_server.id`，唯一 |
-| `cron_expression` | 默认 `* * * * *` |
+| `cron_expression` | 默认 `*/3 * * * *` |
 | `template_version` / `template_sha256` | Worker 模板版本与哈希 |
 | `deploy_status` | `pending`/`deploying`/`active`/`failed`/`deleting` |
 | `deploy_step` | 当前/最后步骤，用于排查与重试 |
@@ -72,7 +72,7 @@ Xboard 原生节点 API /api/v2/server/{user,push,report}
    - `xboard_node`：创建（或复用）Xboard `v2_server` VLESS 节点，初始禁用
    - `kv_namespace`：复用或创建 KV Namespace
    - `worker_upload`：上传 Worker（multipart `metadata` + `_worker.js`）
-   - `cron_schedule`：`PUT .../schedules` 设置 `[{"cron":"* * * * *"}]` 并回读
+   - `cron_schedule`：`PUT .../schedules` 设置 `[{"cron":"*/3 * * * *"}]` 并回读
    - `custom_domain`：检查已有 Workers Domain，无冲突则绑定
    - `finalize`：更新模板哈希/部署时间，状态设为 `active`，按 `enabled` 更新节点可见性
 5. 新节点首次部署失败时，回滚本次新建的自定义域、Worker、KV、Xboard 节点；已经 `active` 过的节点重新部署失败时保留原有资源，记录失败信息供重试
@@ -121,4 +121,5 @@ Xboard 原生节点 API /api/v2/server/{user,push,report}
 - 自定义域绑定依赖 Cloudflare API 权限；若返回 `10405`，需要补充区域级 Workers 路由/自定义域写权限，或在 Cloudflare 控制台手动添加 Custom Domain 后重试
 - Cloudflare KV 删除存在最终一致性延迟，刚删除后短时间回读可能仍可见
 - 在线人数与流量展示来自 Xboard `Server` 模型；节点首次心跳前显示离线属于正常现象
+- Worker 状态心跳内部以 30 秒切片串联定时器（兼容 Cloudflare Workers 单次定时器时长限制），默认每 120 秒上报一次活跃连接；Xboard 在线状态 TTL 为 300 秒
 - 完整版侧边栏跳转依赖 `admin.blade.php` 覆写，Xboard 升级后如后台视图变化需要重新合并脚本

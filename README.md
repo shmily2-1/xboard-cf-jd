@@ -3,12 +3,12 @@
 Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 账号下的域名节点（每个账号一个域名）统一交给 Xboard 管理，自动部署 `cmliu/edgetunnel` 多用户 Worker，并接入 Xboard 的节点、订阅、权限组、流量与在线统计链路。
 
 插件代码代号：`cf_node_manager`  
-当前版本：`2.0.0`
+当前版本：`2.1.0`
 
 ## 功能特性
 
 - **多 Cloudflare 账号管理**：每个 Cloudflare 账号严格绑定一个域名（Zone）和一个 Xboard VLESS 节点，重复账号/主机名会被拒绝
-- **自动部署**：保存后队列任务自动创建 Xboard `v2_server` 节点、Cloudflare KV Namespace、上传 edgetunnel Worker、设置每分钟 Cron 心跳、绑定 Worker Custom Domain
+- **自动部署**：保存后队列任务自动创建 Xboard `v2_server` 节点、Cloudflare KV Namespace、上传 edgetunnel Worker、设置每 3 分钟 Cron 心跳，并在活跃连接期间周期性上报在线状态心跳、绑定 Worker Custom Domain
 - **流量与在线统计**：Worker 使用 Xboard 原生 `/api/v2/server/{user,push,report}` 接口做授权表拉取、流量上报、在线设备/连接上报
 - **完整版管理页面**：独立自定义管理页面，包含统计卡片、节点表格、搜索、新增/编辑弹窗、实时部署日志、启用/停用、重新部署、删除
 - **批量操作**：全部重新部署（同步最新 Worker 模板）、同步 Xboard `server_token` 到所有 Worker
@@ -22,7 +22,7 @@ Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 
 .
 ├── README.md
 ├── dist/
-│   └── cf_node_manager-2.0.0.zip        # 可直接上传到 Xboard 的插件包
+│   └── cf_node_manager-2.1.0.zip        # 可直接上传到 Xboard 的插件包
 ├── plugins/
 │   └── CfNodeManager/                  # 插件源码
 │       ├── config.json                 # 配置、侧边栏菜单、原生 CRUD 声明
@@ -63,7 +63,7 @@ Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 
 
 ### 1. 上传安装插件
 
-在 Xboard 管理后台 → 插件管理 → 上传 `dist/cf_node_manager-2.0.0.zip`，然后安装并启用 `cf_node_manager`。
+在 Xboard 管理后台 → 插件管理 → 上传 `dist/cf_node_manager-2.1.0.zip`，然后安装并启用 `cf_node_manager`。
 
 ### 2. 接入完整版自定义页面（可选，推荐）
 
@@ -88,8 +88,10 @@ volumes:
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `xb_base` | `https://your-xboard.example.com` | Worker 调用的 Xboard 基址，请改为自己的 HTTPS 地址 |
-| `xb_auth_ttl` | `15` | Worker 授权表缓存秒数 |
-| `xb_auth_stale_max` | `60` | Xboard 不可用时允许使用旧授权表的最长秒数 |
+| `xb_auth_ttl` | `60` | Worker 授权表缓存秒数（吊销/到期最多延迟该值） |
+| `xb_auth_stale_max` | `180` | Xboard 不可用时允许使用旧授权表的最长秒数 |
+| `xb_status_interval` | `120` | Worker 活跃连接在线状态心跳秒数（需小于 Xboard 在线统计 TTL 300 秒） |
+| `worker_cron` | `*/3 * * * *` | Worker Cron 心跳表达式（默认每 3 分钟，小于 Xboard 离线阈值 300 秒） |
 | `xb_flush_bytes` | `1048576` | Worker 向 Xboard 冲刷流量的字节阈值 |
 | `worker_compat_date` | `2025-11-04` | Worker 上传时的 `compatibility_date` |
 
@@ -110,8 +112,8 @@ volumes:
 
 1. 创建 Xboard `v2_server` VLESS 节点（初始禁用）
 2. 创建/复用 Cloudflare KV Namespace
-3. 上传 edgetunnel Worker（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN` 绑定）
-4. 设置并回读 `* * * * *` Cron 心跳
+3. 上传 edgetunnel Worker（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_STATUS_INTERVAL`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN` 绑定）
+4. 设置并回读 `*/3 * * * *` Cron 心跳
 5. 绑定 Worker Custom Domain
 6. 完成后启用 Xboard 节点（按记录启用状态写入 `enabled/show`）
 
@@ -167,7 +169,7 @@ python - <<'PY'
 from pathlib import Path
 import zipfile
 root = Path('plugins/CfNodeManager')
-with zipfile.ZipFile('dist/cf_node_manager-2.0.0.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile('dist/cf_node_manager-2.1.0.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for p in sorted(root.rglob('*')):
         if p.is_file():
             z.write(p, (Path('CfNodeManager') / p.relative_to(root)).as_posix())

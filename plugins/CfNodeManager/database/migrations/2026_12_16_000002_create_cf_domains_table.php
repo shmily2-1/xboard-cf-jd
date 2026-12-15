@@ -23,7 +23,7 @@ return new class extends Migration {
             $table->string('kv_namespace_id', 64)->nullable();
             $table->text('worker_admin_ciphertext');
             $table->unsignedBigInteger('xboard_server_id')->nullable()->unique();
-            $table->string('cron_expression', 50)->default('* * * * *');
+            $table->string('cron_expression', 50)->default('*/3 * * * *');
             $table->string('template_version', 32)->nullable();
             $table->string('template_sha256', 64)->nullable();
             $table->string('deploy_status', 20)->default('pending');

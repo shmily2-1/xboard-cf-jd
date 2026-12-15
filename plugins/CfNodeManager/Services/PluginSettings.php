@@ -10,9 +10,11 @@ class PluginSettings
     {
         return [
             'xb_base' => 'https://your-xboard.example.com',
-            'xb_auth_ttl' => 15,
-            'xb_auth_stale_max' => 60,
+            'xb_auth_ttl' => 60,
+            'xb_auth_stale_max' => 180,
             'xb_flush_bytes' => 1048576,
+            'xb_status_interval' => 120,
+            'worker_cron' => '*/3 * * * *',
             'worker_compat_date' => '2025-11-04',
         ];
     }

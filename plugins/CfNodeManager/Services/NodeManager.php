@@ -215,6 +215,7 @@ class NodeManager
                 'group_ids' => $groupIds,
                 'worker_name' => $workerName,
                 'worker_admin_ciphertext' => SecretCipher::encrypt(SecretCipher::randomPassword(40)),
+                'cron_expression' => (string) (PluginSettings::all()['worker_cron'] ?? '*/3 * * * *'),
                 'deploy_status' => 'pending',
                 'deploy_step' => 'created',
                 'enabled' => $enabled,

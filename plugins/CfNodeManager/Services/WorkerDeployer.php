@@ -161,6 +161,7 @@ class WorkerDeployer
                 ['type' => 'plain_text', 'name' => 'XB_NODE_ID', 'text' => (string) $serverId],
                 ['type' => 'plain_text', 'name' => 'XB_AUTH_TTL', 'text' => (string) $this->config['xb_auth_ttl']],
                 ['type' => 'plain_text', 'name' => 'XB_AUTH_STALE_MAX', 'text' => (string) $this->config['xb_auth_stale_max']],
+                ['type' => 'plain_text', 'name' => 'XB_STATUS_INTERVAL', 'text' => (string) ($this->config['xb_status_interval'] ?? 120)],
                 ['type' => 'plain_text', 'name' => 'XB_FLUSH_BYTES', 'text' => (string) $this->config['xb_flush_bytes']],
                 ['type' => 'secret_text', 'name' => 'XB_TOKEN', 'text' => $serverToken],
                 ['type' => 'secret_text', 'name' => 'ADMIN', 'text' => $adminPassword],
@@ -178,7 +179,7 @@ class WorkerDeployer
 
             // 4. Cron 心跳：每分钟触发 Worker scheduled() 刷新 Xboard last_check_at
             $domain->update(['deploy_step' => 'cron_schedule']);
-            $cron = $domain->cron_expression ?: '* * * * *';
+            $cron = $domain->cron_expression ?: (string) ($this->config['worker_cron'] ?? '*/3 * * * *');
             $cf->putSchedules($accountId, $workerName, [['cron' => $cron]]);
             $schedules = $cf->getSchedules($accountId, $workerName);
             $hasCron = false;

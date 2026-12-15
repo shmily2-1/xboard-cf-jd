@@ -1,7 +1,7 @@
 {
     "name": "Cloudflare 多账号节点管理",
     "code": "cf_node_manager",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "管理多个 Cloudflare 账号与域名节点，自动部署 edgetunnel Worker 并对接 Xboard 节点、订阅与流量统计",
     "author": "ColdCoffee",
     "type": "feature",
@@ -17,21 +17,33 @@
         },
         "xb_auth_ttl": {
             "type": "number",
-            "default": 15,
+            "default": 60,
             "label": "授权缓存秒数",
-            "description": "Worker 缓存 /api/v2/server/user 授权表的秒数，默认 15"
+            "description": "Worker 缓存 /api/v2/server/user 授权表的秒数，默认 60（增大可减少请求，吊销/到期最多延迟该值）"
         },
         "xb_auth_stale_max": {
             "type": "number",
-            "default": 60,
+            "default": 180,
             "label": "授权陈旧上限秒数",
-            "description": "Xboard 短暂不可用时允许继续使用旧授权表的最长秒数，默认 60"
+            "description": "Xboard 短暂不可用时允许继续使用旧授权表的最长秒数，默认 180"
         },
         "xb_flush_bytes": {
             "type": "number",
             "default": 1048576,
             "label": "流量冲刷阈值（字节）",
             "description": "Worker 按此字节阈值向 Xboard 上报一次流量，默认 1048576"
+        },
+        "xb_status_interval": {
+            "type": "number",
+            "default": 120,
+            "label": "在线状态心跳间隔（秒）",
+            "description": "活跃连接在线状态/连接数上报间隔秒数，默认 120；需小于 Xboard 在线统计 TTL 300 秒"
+        },
+        "worker_cron": {
+            "type": "string",
+            "default": "*/3 * * * *",
+            "label": "Worker Cron 心跳表达式",
+            "description": "用于刷新 Xboard 节点 last_check_at；默认每 3 分钟一次，小于 Xboard 5 分钟离线阈值"
         },
         "worker_compat_date": {
             "type": "string",
