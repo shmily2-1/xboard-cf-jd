@@ -37,9 +37,11 @@ Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 
 │       └── routes/{api,web}.php
 ├── xboard-overrides/
 │   ├── admin.blade.php                 # 带侧边栏跳转脚本的 Xboard 后台视图
+│   ├── ServerService.php               # 去重在线人数统计与 300 秒在线 TTL 覆写
 │   └── README.md
 └── docs/
-    └── architecture.md                 # 架构、数据表与部署流程说明
+    ├── architecture.md                 # 架构、数据表与部署流程说明
+    └── polling-optimization.md         # Worker 与 Xboard 通信频率优化说明
 ```
 
 ## 环境要求
@@ -81,7 +83,23 @@ volumes:
 
 未接入该覆写时，侧边栏进入的是插件保留的原生 CRUD 降级页面。
 
-### 3. 插件配置
+### 3. 接入在线统计覆写（推荐）
+
+为了让 120 秒在线状态心跳下的用户/连接数准确，需要让 Xboard 使用本仓库的 `xboard-overrides/ServerService.php`：
+
+1. 将 `ServerService.php` 放到覆写目录，例如 `/opt/xboard/overrides/app/Services/ServerService.php`
+2. 在 `compose.yaml` 添加只读挂载：
+
+```yaml
+volumes:
+  - ./overrides/app/Services/ServerService.php:/www/app/Services/ServerService.php:ro
+```
+
+3. 执行 `docker compose up -d` 并确认容器已重建或重启以加载新的 PHP 代码
+
+该覆写提供去重在线人数/连接数统计，在线 TTL 默认至少 300 秒；如果未使用该覆写，Xboard 仍可能使用旧的在线统计逻辑，在线人数展示可能不准确。
+
+### 4. 插件配置
 
 在后台插件设置中确认：
 
