@@ -3,8 +3,8 @@
 Xboard 的 Cloudflare 多账号 VLESS 节点管理插件，把多个 Cloudflare 账号下的域名节点统一接入 Xboard 管理，自动部署基于 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel) 的多用户 Worker，并打通 Xboard 的节点、订阅、权限组、流量统计和在线人数统计。
 
 - 插件代码：`cf_node_manager`
-- 当前版本：`2.1.3`
-- 插件安装包：`dist/cf_node_manager-2.1.3.zip`
+- 当前版本：`2.1.4`
+- 插件安装包：`dist/cf_node_manager-2.1.4.zip`
 - 适用面板：[Xboard](https://github.com/cedar2025/Xboard)（Laravel 12 / PHP 8.2）
 
 > 本项目通过 Cloudflare Workers + Xboard 原生节点接口实现真实 VLESS 节点，不使用本地自建 Shadowsocks 节点替代，也不模拟用户授权和流量上报流程。
@@ -175,7 +175,7 @@ Token 在插件中使用 Laravel `APP_KEY` 对称加密后保存到数据库；�
 .
 ├── README.md
 ├── dist/
-│   └── cf_node_manager-2.1.3.zip        # 可直接上传到 Xboard 的插件安装包
+│   └── cf_node_manager-2.1.4.zip        # 可直接上传到 Xboard 的插件安装包
 ├── plugins/
 │   └── CfNodeManager/                   # 插件源码
 │       ├── config.json                  # 配置项、侧边栏菜单、原生 CRUD 声明
@@ -219,7 +219,7 @@ Token 在插件中使用 Laravel `APP_KEY` 对称加密后保存到数据库；�
 
 ### 第一步：安装插件
 
-在 Xboard 管理后台进入「插件管理」，上传 `dist/cf_node_manager-2.1.3.zip`，安装并启用 `cf_node_manager`。
+在 Xboard 管理后台进入「插件管理」，上传 `dist/cf_node_manager-2.1.4.zip`，安装并启用 `cf_node_manager`。
 
 插件会自动创建三张表：
 
@@ -313,7 +313,7 @@ https://your-xboard.example.com
 | `xb_auth_stale_max` | `180` | Xboard 短暂不可用时允许继续使用旧授权表的最长秒数 |
 | `xb_status_interval` | `120` | 活跃连接在线状态心跳间隔秒数；必须小于 Xboard 在线统计 TTL（300 秒） |
 | `worker_cron` | `*/3 * * * *` | Worker Cron 表达式；需小于 Xboard 节点 300 秒离线判定阈值 |
-| `xb_flush_bytes` | `1048576` | 流量冲刷阈值（字节）；连接关闭时仍会最终冲刷 |
+| `xb_traffic_flush_interval` | `600` | 流量上报间隔秒数（60–86400）；按时间窗批量上报，连接关闭时仍会最终冲刷，不设字节阈值 |
 | `worker_compat_date` | `2025-11-04` | Worker 上传使用的 `compatibility_date` |
 
 ### 参数调整建议
@@ -321,7 +321,7 @@ https://your-xboard.example.com
 - 不建议将 Cron 周期调到超过 4 分钟，否则 Cloudflare 调度延迟可能导致节点被 Xboard 误判离线。
 - 不建议将状态心跳间隔调到大于在线 TTL 的一半左右，否则长连接容易在两次心跳之间掉线。
 - 若更看重封禁及时性，可将 `xb_auth_ttl` 调低到 30 秒，代价是 `/api/v2/server/user` 请求增加。
-- 流量阈值不建议大幅提高，连接异常断开时最多只会损失阈值范围内的未冲刷流量。
+- 流量上报间隔默认 600 秒（10 分钟），可按需调整（60–86400 秒）。间隔越长，Xboard 流量统计和套餐用量更新越滞后；该版本不设字节阈值，连接关闭时会立即执行最终冲刷。若 Worker 实例被 Cloudflare 回收，内存中尚未上报的计数可能丢失，因此不建议把间隔设得过长。
 
 ---
 
@@ -375,7 +375,7 @@ Worker 上传时写入以下绑定：
 | `XB_AUTH_TTL` | plain_text | 授权表缓存秒数 |
 | `XB_AUTH_STALE_MAX` | plain_text | 旧授权表容忍秒数 |
 | `XB_STATUS_INTERVAL` | plain_text | 在线状态心跳秒数 |
-| `XB_FLUSH_BYTES` | plain_text | 流量冲刷阈值 |
+| `XB_TRAFFIC_FLUSH_INTERVAL` | plain_text | 流量上报间隔秒数，默认 600 |
 | `XB_TOKEN` | secret_text | Xboard 当前 `server_token` |
 | `ADMIN` | secret_text | 随机生成的 Worker 管理密码 |
 
@@ -424,7 +424,7 @@ xb_base = https://xb.example.com
 
 要求：
 
-- 填写面板根地址，不要包含 `/{secure_path}` 后台路径，例如不要填 `https://xb.example.com/f7dd48a3`。
+- 填写面板根地址，不要包含 `/{secure_path}` 后台路径，例如不要填 `https://xb.example.com/{secure_path}`。
 - 使用带有效证书的 HTTPS，优先标准 443 端口；`http://` 仅建议在受控内网测试使用。
 - 外部入口必须能访问 `/api/v2/server/user`、`/api/v2/server/push`、`/api/v2/server/report`。
 - 如果入口启用了 Cloudflare Access，需要放行 `/api/v2/server/*`，Worker 不会走浏览器登录流程。
@@ -440,7 +440,7 @@ Worker 在请求生命周期和定时任务中使用 Xboard 原生服务端接�
 | 接口 | 方法 | 用途 | 触发时机 |
 | --- | --- | --- | --- |
 | `/api/v2/server/user` | GET | 拉取当前节点可用用户授权表 | 首个连接或授权缓存过期时 |
-| `/api/v2/server/push` | POST | 上报用户上下行流量 | 达到 `XB_FLUSH_BYTES` 或连接关闭 |
+| `/api/v2/server/push` | POST | 上报用户上下行流量 | 时间窗 `XB_TRAFFIC_FLUSH_INTERVAL` 到期或连接关闭 |
 | `/api/v2/server/report` | POST | 上报在线状态、设备、连接数、空心跳 | 首次连接、IP 变化、周期心跳、Cron |
 
 默认时间参数：
@@ -449,7 +449,7 @@ Worker 在请求生命周期和定时任务中使用 Xboard 原生服务端接�
 - 在线状态心跳：`XB_STATUS_INTERVAL=120` 秒
 - 授权表缓存：`XB_AUTH_TTL=60` 秒
 - 旧授权表容忍：`XB_AUTH_STALE_MAX=180` 秒
-- 流量冲刷阈值：`XB_FLUSH_BYTES=1048576` 字节
+- 流量上报间隔：`XB_TRAFFIC_FLUSH_INTERVAL=600` 秒（每 10 分钟批量上报，连接关闭时最终冲刷，不设字节阈值）
 
 Worker 内部在线心跳使用连续 30 秒定时切片串联，避免 Cloudflare Workers 中单次超长 `setTimeout` 不触发的问题。更多分析见 [docs/polling-optimization.md](docs/polling-optimization.md)。
 
@@ -644,7 +644,7 @@ from pathlib import Path
 import zipfile
 
 root = Path('plugins/CfNodeManager')
-out = Path('dist/cf_node_manager-2.1.3.zip')
+out = Path('dist/cf_node_manager-2.1.4.zip')
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for p in sorted(root.rglob('*')):
         if p.is_file():
@@ -669,6 +669,13 @@ PY
 ---
 
 ## 版本记录
+
+### v2.1.4
+
+- 流量上报改为纯时间窗批量冲洗：新增 `xb_traffic_flush_interval`（默认 600 秒，范围 60–86400 秒），移除 `xb_flush_bytes` 字节阈值，不再按字节数触发上报，也不增加额外字节安全上限。
+- Worker 维护活跃连接计量集合，按时间窗批量冲刷到既有待补报队列并上报 `/api/v2/server/push`；连接关闭或出错时仍立即执行最终冲刷。
+- 时间调度使用 30 秒切片串联定时器，活跃连接到期后统一批量上报；多用户在同一时间窗到期时合并到一次推送，降低请求次数。
+- 通信设置页面与插件配置同步改为「流量上报间隔（秒）」；重新部署已有节点后新绑定 `XB_TRAFFIC_FLUSH_INTERVAL` 生效。
 
 ### v2.1.3
 

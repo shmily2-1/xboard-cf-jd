@@ -12,7 +12,7 @@ class PluginSettings
             'xb_base' => 'https://your-xboard.example.com',
             'xb_auth_ttl' => 60,
             'xb_auth_stale_max' => 180,
-            'xb_flush_bytes' => 1048576,
+            'xb_traffic_flush_interval' => 600,
             'xb_status_interval' => 120,
             'worker_cron' => '*/3 * * * *',
             'worker_compat_date' => '2025-11-04',
@@ -51,7 +51,7 @@ class PluginSettings
             throw new \InvalidArgumentException('旧授权表容忍秒数不能小于授权缓存秒数');
         }
         $statusInterval = self::intRange($input['xb_status_interval'] ?? $current['xb_status_interval'], 30, 290, '在线状态心跳秒数');
-        $flushBytes = self::intRange($input['xb_flush_bytes'] ?? $current['xb_flush_bytes'], 16384, 1073741824, '流量冲刷阈值');
+        $trafficFlushInterval = self::intRange($input['xb_traffic_flush_interval'] ?? $current['xb_traffic_flush_interval'], 60, 86400, '流量上报间隔秒数');
 
         $cron = trim((string) ($input['worker_cron'] ?? $current['worker_cron']));
         if ($cron === '' || strlen($cron) > 100 || count(preg_split('/\s+/', $cron)) !== 5) {
@@ -67,7 +67,7 @@ class PluginSettings
             'xb_base' => $base,
             'xb_auth_ttl' => $authTtl,
             'xb_auth_stale_max' => $staleMax,
-            'xb_flush_bytes' => $flushBytes,
+            'xb_traffic_flush_interval' => $trafficFlushInterval,
             'xb_status_interval' => $statusInterval,
             'worker_cron' => $cron,
             'worker_compat_date' => $compatDate,
@@ -80,6 +80,7 @@ class PluginSettings
 
         $existing = self::rawConfig();
         $raw = is_array($existing) ? array_merge($existing, $values) : $values;
+        unset($raw['xb_flush_bytes']);
         DB::table('v2_plugins')->where('code', 'cf_node_manager')->update([
             'config' => json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'updated_at' => now(),
@@ -114,7 +115,7 @@ class PluginSettings
         }
         $path = isset($parts['path']) ? trim((string) $parts['path'], '/') : '';
         if ($path !== '') {
-            throw new \InvalidArgumentException('请填写面板根地址，不要包含 /f7dd48a3 等后台路径或子路径');
+            throw new \InvalidArgumentException('请填写面板根地址，不要包含 /{secure_path} 等后台路径或子路径');
         }
         $host = strtolower((string) $parts['host']);
         $port = isset($parts['port']) ? ':' . (int) $parts['port'] : '';

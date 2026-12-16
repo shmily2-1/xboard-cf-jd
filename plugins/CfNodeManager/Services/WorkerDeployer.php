@@ -167,7 +167,7 @@ class WorkerDeployer
                 ['type' => 'plain_text', 'name' => 'XB_AUTH_TTL', 'text' => (string) $this->config['xb_auth_ttl']],
                 ['type' => 'plain_text', 'name' => 'XB_AUTH_STALE_MAX', 'text' => (string) $this->config['xb_auth_stale_max']],
                 ['type' => 'plain_text', 'name' => 'XB_STATUS_INTERVAL', 'text' => (string) ($this->config['xb_status_interval'] ?? 120)],
-                ['type' => 'plain_text', 'name' => 'XB_FLUSH_BYTES', 'text' => (string) $this->config['xb_flush_bytes']],
+                ['type' => 'plain_text', 'name' => 'XB_TRAFFIC_FLUSH_INTERVAL', 'text' => (string) ($this->config['xb_traffic_flush_interval'] ?? 600)],
                 ['type' => 'secret_text', 'name' => 'XB_TOKEN', 'text' => $serverToken],
                 ['type' => 'secret_text', 'name' => 'ADMIN', 'text' => $adminPassword],
             ];

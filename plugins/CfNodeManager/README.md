@@ -24,7 +24,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 ## 管理页面
 
-### 完整版自定义页面（v2.1.3）
+### 完整版自定义页面（v2.1.4）
 
 独立页面路由：`/{secure_path}/cf-node-manager`（默认 `/<后台路径>/cf-node-manager`）。页面包含：
 
@@ -33,7 +33,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 - 新增/编辑弹窗：字段与原生表单一致，Token 输入后加密保存、不回显
 - 行内操作：查看实时部署日志、重新部署、启用/停用、编辑、删除
 - 批量操作：「全部重新部署（同步最新模板）」「同步 Xboard Token」（读取当前 `server_token` 重新上传所有 Worker）
-- 通信设置弹窗：在页面直接填写或修改 Xboard 面板根地址（`xb_base`，支持 frp/内网穿透后的公网根地址）、授权缓存、在线心跳、Cron 和流量阈值，并可勾选保存后自动重新部署全部节点
+- 通信设置弹窗：在页面直接填写或修改 Xboard 面板根地址（`xb_base`，支持 frp/内网穿透后的公网根地址）、授权缓存、在线心跳、Cron 和流量上报间隔，并可勾选保存后自动重新部署全部节点
 - 每 3 秒自动刷新记录、统计与打开中的日志
 
 页面是独立的无构建 HTML/CSS/JS，读取 Xboard 管理后台同源 localStorage 中的管理员 Token 调用插件 API；API 全部经过 Xboard `admin` 中间件校验。
@@ -76,7 +76,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 0. 检查并自动初始化 Cloudflare 账号的 `workers.dev` 子域（新账号未初始化时 `schedules` 接口会返回 10063）
 1. 创建 Xboard `v2_server` VLESS 节点（初始禁用）
 2. 创建（或复用）Cloudflare KV Namespace
-3. 上传 Worker 脚本（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_STATUS_INTERVAL`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN`）
+3. 上传 Worker 脚本（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_STATUS_INTERVAL`、`XB_TRAFFIC_FLUSH_INTERVAL`、`XB_TOKEN`、`ADMIN`）
 3.1 启用 Worker 的 `workers.dev` 路由，激活 Cron 触发器
 4. 设置并回读确认 Cron `*/3 * * * *`
 5. 绑定 Worker Custom Domain
@@ -98,9 +98,11 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 - `xb_auth_ttl`：Worker 授权表缓存秒数，默认 `60`（吊销/到期最晚延迟约 60 秒生效）
 - `xb_auth_stale_max`：Xboard 不可用时旧授权表最长容忍秒数，默认 `180`
 - `xb_status_interval`：Worker 在线状态心跳秒数，默认 `120`（Xboard 在线状态 TTL 同步为 300 秒）
+- `xb_traffic_flush_interval`：Worker 流量上报间隔秒数，默认 `600`（10 分钟，范围 60–86400）。Worker 在活跃连接存在期间按该间隔批量上报累计流量，不再设置字节阈值；连接关闭或出错时会立即执行最终冲刷，避免已结束连接的流量滞留在内存中
 - `worker_cron`：Worker 的 Cron 心跳表达式，默认 `*/3 * * * *`（每 3 分钟一次，仍小于 Xboard 300 秒离线判定阈值）
-- `xb_flush_bytes`：流量冲刷阈值，默认 `1048576`
 - `worker_compat_date`：Worker `compatibility_date`，默认 `2025-11-04`
+
+流量上报说明：每个活跃连接会在 Worker 内存中累计上下行字节，并在固定时间窗到期时统一写入 Xboard 待补报队列后推送；用户关闭连接时会触发一次最终上报。由于没有额外的字节安全上限，单次按时间窗口批量上报的数据量取决于该窗口内的实际流量；孤立实例被 Cloudflare 回收时，尚未上报的内存计数可能丢失。
 
 ## 日志与排查
 

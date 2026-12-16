@@ -5,6 +5,7 @@ const Xboard授权缓存 = { map: null, etag: null, expiresAt: 0, staleUntil: 0,
 const Xboard待补报 = new Map();
 let Xboard上报链 = Promise.resolve();
 const Xboard活跃连接 = new Map();
+const Xboard活跃计量集合 = new Set();
 const Xboard最近在线状态 = new Map();
 let Xboard状态上报链 = Promise.resolve();
 let Xboard状态定时器 = null;
@@ -17,6 +18,17 @@ function Xboard状态心跳毫秒(env) {
 	const seconds = Number(env && env.XB_STATUS_INTERVAL);
 	if (!Number.isFinite(seconds) || seconds <= 0) return Xboard默认状态心跳间隔;
 	return Math.max(30000, Math.round(seconds * 1000));
+}
+let Xboard流量定时器 = null;
+let Xboard流量定时器到期 = 0;
+let Xboard流量定时器环境 = null;
+let Xboard流量定时器上下文 = null;
+const Xboard流量心跳切片 = 30000;
+const Xboard默认流量上报间隔 = 600000;
+function Xboard流量上报间隔毫秒(env) {
+	const seconds = Number(env && env.XB_TRAFFIC_FLUSH_INTERVAL);
+	if (!Number.isFinite(seconds) || seconds <= 0) return Xboard默认流量上报间隔;
+	return Math.max(1000, Math.min(86400000, Math.round(seconds * 1000)));
 }
 let SOCKS5白名单 = ['*tapecontent.net', '*cloudatacdn.com', '*loadshare.org', '*cdn-centaurus.com', 'scholar.google.com'];
 const Pages静态页面 = 'https://edt-pages.github.io', EDT_版本号 = Number(String(Version).replace(/\D+/g, ''));
@@ -160,10 +172,65 @@ function Xboard计量冲刷(计量, finalFlush = false) {
 	}
 }
 
-function Xboard按阈值冲刷(计量) {
+function Xboard调度流量冲刷() {
+	if (Xboard流量定时器 !== null) return;
+	if (!Xboard活跃计量集合.size || Xboard流量定时器到期 <= 0) {
+		Xboard流量定时器到期 = 0;
+		return;
+	}
+	const remaining = Math.max(0, Xboard流量定时器到期 - Date.now());
+	const wait = Math.min(remaining, Xboard流量心跳切片);
+	Xboard流量定时器 = setTimeout(() => {
+		Xboard流量定时器 = null;
+		if (!Xboard活跃计量集合.size || Xboard流量定时器到期 <= 0) {
+			Xboard流量定时器到期 = 0;
+			return;
+		}
+		const now = Date.now();
+		if (now < Xboard流量定时器到期) {
+			Xboard调度流量冲刷();
+			return;
+		}
+		const env = Xboard流量定时器环境;
+		const ctx = Xboard流量定时器上下文;
+		Xboard流量定时器到期 = now + Xboard流量上报间隔毫秒(env);
+		for (const 计量 of Array.from(Xboard活跃计量集合)) {
+			if (计量 && 计量.uuid && 计量.uid) Xboard计量冲刷(计量, false);
+		}
+		Xboard调度流量冲刷();
+	}, wait);
+}
+
+function Xboard安排流量冲刷(env, ctx, delay) {
+	if (!Xboard活跃计量集合.size) return;
+	const due = Date.now() + Math.max(0, delay);
+	if (Xboard流量定时器 !== null) {
+		if (Xboard流量定时器到期 <= due) return;
+		clearTimeout(Xboard流量定时器);
+		Xboard流量定时器 = null;
+	}
+	Xboard流量定时器到期 = due;
+	Xboard流量定时器环境 = env;
+	Xboard流量定时器上下文 = ctx;
+	Xboard调度流量冲刷();
+}
+
+function Xboard登记流量计量(计量) {
 	if (!计量 || !计量.uuid || !计量.uid) return;
-	const threshold = Math.max(16384, Number(计量.env.XB_FLUSH_BYTES || 1048576));
-	if ((计量.up + 计量.down) >= threshold) Xboard计量冲刷(计量);
+	Xboard活跃计量集合.add(计量);
+	Xboard安排流量冲刷(计量.env, 计量.ctx, Xboard流量上报间隔毫秒(计量.env));
+}
+
+function Xboard注销流量计量(计量) {
+	if (!计量) return;
+	Xboard活跃计量集合.delete(计量);
+	if (!Xboard活跃计量集合.size && Xboard流量定时器 !== null) {
+		clearTimeout(Xboard流量定时器);
+		Xboard流量定时器 = null;
+		Xboard流量定时器到期 = 0;
+		Xboard流量定时器环境 = null;
+		Xboard流量定时器上下文 = null;
+	}
 }
 
 function Xboard活跃快照() {
@@ -2023,8 +2090,8 @@ async function 处理WS请求(request, yourUUID, url, 反代上下文 = {}, 多�
 				if (Xboard计量) {
 					Xboard计量.uuid = yourUUID;
 					Xboard计量.uid = 多用户上下文.授权表.get(yourUUID) || null;
-					Xboard按阈值冲刷(Xboard计量);
 					Xboard登记活跃连接(Xboard计量, request);
+					Xboard登记流量计量(Xboard计量);
 				}
 			}
 			const { port, hostname, version, isUDP, rawClientData } = 解析结果;
@@ -2105,7 +2172,6 @@ async function 处理WS请求(request, yourUUID, url, 反代上下文 = {}, 多�
 	serverSock.addEventListener('message', (event) => {
 		if (Xboard计量) {
 			Xboard计量.up += Xboard字节数(event.data);
-			if (Xboard计量.uuid) Xboard按阈值冲刷(Xboard计量);
 		}
 		入队WS显式传输(event.data);
 	});
@@ -2115,6 +2181,7 @@ async function 处理WS请求(request, yourUUID, url, 反代上下文 = {}, 多�
 		if (Xboard计量) {
 			Xboard计量冲刷(Xboard计量, true);
 			Xboard注销活跃连接(Xboard计量);
+			Xboard注销流量计量(Xboard计量);
 			Xboard连接计量表.delete(serverSock);
 		}
 	});
@@ -2123,6 +2190,7 @@ async function 处理WS请求(request, yourUUID, url, 反代上下文 = {}, 多�
 		if (Xboard计量) {
 			Xboard计量冲刷(Xboard计量, true);
 			Xboard注销活跃连接(Xboard计量);
+			Xboard注销流量计量(Xboard计量);
 			Xboard连接计量表.delete(serverSock);
 		}
 	});
@@ -2890,7 +2958,6 @@ async function WebSocket发送并等待(webSocket, payload) {
 	const Xboard计量 = Xboard连接计量表.get(webSocket);
 	if (Xboard计量) {
 		Xboard计量.down += Xboard字节数(payload);
-		if (Xboard计量.uuid) Xboard按阈值冲刷(Xboard计量);
 	}
 	const sendResult = webSocket.send(payload);
 	if (sendResult && typeof sendResult.then === 'function') await sendResult;

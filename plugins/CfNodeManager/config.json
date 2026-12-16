@@ -1,7 +1,7 @@
 {
     "name": "Cloudflare 多账号节点管理",
     "code": "cf_node_manager",
-    "version": "2.1.3",
+    "version": "2.1.4",
     "description": "管理多个 Cloudflare 账号与域名节点，自动部署 edgetunnel Worker 并对接 Xboard 节点、订阅与流量统计",
     "author": "ColdCoffee",
     "type": "feature",
@@ -27,11 +27,11 @@
             "label": "授权陈旧上限秒数",
             "description": "Xboard 短暂不可用时允许继续使用旧授权表的最长秒数，默认 180"
         },
-        "xb_flush_bytes": {
+        "xb_traffic_flush_interval": {
             "type": "number",
-            "default": 1048576,
-            "label": "流量冲刷阈值（字节）",
-            "description": "Worker 按此字节阈值向 Xboard 上报一次流量，默认 1048576"
+            "default": 600,
+            "label": "流量上报间隔（秒）",
+            "description": "Worker 按此时间间隔向 Xboard 批量上报一次流量，默认 600（10 分钟）；连接关闭时仍会最终冲刷，不设字节阈值"
         },
         "xb_status_interval": {
             "type": "number",

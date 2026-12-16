@@ -399,7 +399,7 @@
                     <div class="field full">
                         <label for="settingBase">Xboard 面板根地址（XB_BASE）*</label>
                         <input type="text" id="settingBase" placeholder="https://xb.example.com" required />
-                        <div class="hint">填写 Cloudflare Worker 可访问的公网 HTTPS 根地址；如果使用 frpc/内网穿透，填映射后的公网根地址，不要包含 /f7dd48a3 等后台路径。保存后需重新部署全部节点才会写入 Worker。</div>
+                        <div class="hint">填写 Cloudflare Worker 可访问的公网 HTTPS 根地址；如果使用 frpc/内网穿透，填映射后的公网根地址，不要包含 /{secure_path} 等后台路径。保存后需重新部署全部节点才会写入 Worker。</div>
                     </div>
                     <div class="field">
                         <label for="settingAuthTtl">授权缓存秒数（XB_AUTH_TTL）</label>
@@ -422,9 +422,9 @@
                         <div class="hint">默认每 3 分钟，必须小于 5 分钟离线阈值</div>
                     </div>
                     <div class="field">
-                        <label for="settingFlushBytes">流量冲刷阈值（字节）</label>
-                        <input type="text" id="settingFlushBytes" inputmode="numeric" placeholder="1048576" />
-                        <div class="hint">默认 1 MiB；连接关闭时仍会最终冲刷</div>
+                        <label for="settingTrafficInterval">流量上报间隔（秒）</label>
+                        <input type="text" id="settingTrafficInterval" inputmode="numeric" placeholder="600" />
+                        <div class="hint">60 到 86400 秒，默认 600（10 分钟）；连接关闭时仍会最终冲刷，不设字节阈值</div>
                     </div>
                     <div class="field">
                         <label for="settingCompatDate">Worker compatibility_date</label>
@@ -776,7 +776,7 @@
             $('settingStaleMax').value = d.xb_auth_stale_max !== undefined ? d.xb_auth_stale_max : '';
             $('settingStatusInterval').value = d.xb_status_interval !== undefined ? d.xb_status_interval : '';
             $('settingCron').value = d.worker_cron || '';
-            $('settingFlushBytes').value = d.xb_flush_bytes !== undefined ? d.xb_flush_bytes : '';
+            $('settingTrafficInterval').value = d.xb_traffic_flush_interval !== undefined ? d.xb_traffic_flush_interval : '';
             $('settingCompatDate').value = d.worker_compat_date || '';
             $('settingsRedeploy').checked = true;
             openModal('settingsModal');
@@ -795,7 +795,7 @@
             xb_auth_stale_max: $('settingStaleMax').value.trim(),
             xb_status_interval: $('settingStatusInterval').value.trim(),
             worker_cron: $('settingCron').value.trim(),
-            xb_flush_bytes: $('settingFlushBytes').value.trim(),
+            xb_traffic_flush_interval: $('settingTrafficInterval').value.trim(),
             worker_compat_date: $('settingCompatDate').value.trim()
         };
         var btn = $('settingsSaveBtn');
