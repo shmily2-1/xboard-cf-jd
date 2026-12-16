@@ -3,7 +3,7 @@
 Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 账号下的域名节点（每个账号一个域名）统一交给 Xboard 管理，自动部署 `cmliu/edgetunnel` 多用户 Worker，并接入 Xboard 的节点、订阅、权限组、流量与在线统计链路。
 
 插件代码代号：`cf_node_manager`  
-当前版本：`2.1.0`
+当前版本：`2.1.1`
 
 ## 功能特性
 
@@ -22,7 +22,7 @@ Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 
 .
 ├── README.md
 ├── dist/
-│   └── cf_node_manager-2.1.0.zip        # 可直接上传到 Xboard 的插件包
+│   └── cf_node_manager-2.1.1.zip        # 可直接上传到 Xboard 的插件包
 ├── plugins/
 │   └── CfNodeManager/                  # 插件源码
 │       ├── config.json                 # 配置、侧边栏菜单、原生 CRUD 声明
@@ -65,7 +65,7 @@ Xboard 的 Cloudflare 多账号 VLESS 节点管理插件：把多个 Cloudflare 
 
 ### 1. 上传安装插件
 
-在 Xboard 管理后台 → 插件管理 → 上传 `dist/cf_node_manager-2.1.0.zip`，然后安装并启用 `cf_node_manager`。
+在 Xboard 管理后台 → 插件管理 → 上传 `dist/cf_node_manager-2.1.1.zip`，然后安装并启用 `cf_node_manager`。
 
 ### 2. 接入完整版自定义页面（可选，推荐）
 
@@ -187,7 +187,7 @@ python - <<'PY'
 from pathlib import Path
 import zipfile
 root = Path('plugins/CfNodeManager')
-with zipfile.ZipFile('dist/cf_node_manager-2.1.0.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile('dist/cf_node_manager-2.1.1.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for p in sorted(root.rglob('*')):
         if p.is_file():
             z.write(p, (Path('CfNodeManager') / p.relative_to(root)).as_posix())

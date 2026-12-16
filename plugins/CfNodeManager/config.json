@@ -1,7 +1,7 @@
 {
     "name": "Cloudflare 多账号节点管理",
     "code": "cf_node_manager",
-    "version": "2.1.0",
+    "version": "2.1.1",
     "description": "管理多个 Cloudflare 账号与域名节点，自动部署 edgetunnel Worker 并对接 Xboard 节点、订阅与流量统计",
     "author": "ColdCoffee",
     "type": "feature",

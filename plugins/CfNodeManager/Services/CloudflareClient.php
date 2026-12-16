@@ -26,6 +26,54 @@ class CloudflareClient
         return $result;
     }
 
+    /**
+     * 确保 Cloudflare 账号已初始化 workers.dev 子域。
+     * 新账号未打开过 Workers & Pages 页面时 schedules 接口会返回 10063。
+     */
+    public function ensureWorkersSubdomain(string $accountId): string
+    {
+        $path = '/accounts/' . rawurlencode($accountId) . '/workers/subdomain';
+        try {
+            $result = $this->request('GET', $path);
+            $existing = is_array($result) ? trim((string) ($result['subdomain'] ?? '')) : '';
+            if ($existing !== '') {
+                return $existing;
+            }
+        } catch (CloudflareException $e) {
+            if ($e->httpStatus !== 404 && !$this->hasCfError($e, 10007)) {
+                throw $e;
+            }
+        }
+
+        $base = 'xb' . substr(hash('sha256', $accountId), 0, 10);
+        $candidates = [$base];
+        for ($i = 1; $i <= 3; $i++) {
+            $candidates[] = $base . '-' . bin2hex(random_bytes(2));
+        }
+
+        $lastException = null;
+        foreach ($candidates as $candidate) {
+            try {
+                $result = $this->request('PUT', $path, ['subdomain' => $candidate]);
+                $created = is_array($result) ? trim((string) ($result['subdomain'] ?? '')) : '';
+                return $created !== '' ? $created : $candidate;
+            } catch (CloudflareException $e) {
+                $lastException = $e;
+                if ($e->httpStatus === 401 || $e->httpStatus === 403) {
+                    break;
+                }
+            }
+        }
+
+        $detail = $lastException ? $lastException->getMessage() : '未知错误';
+        throw new CloudflareException(
+            '自动创建 Cloudflare workers.dev 子域失败：' . $detail
+            . '。请确认 Token 具备 Workers Scripts Edit 权限，或登录 Cloudflare 控制台打开一次 Workers & Pages 页面以初始化 workers.dev 子域后重试',
+            $lastException?->httpStatus ?? 403,
+            $lastException?->cfErrors ?? []
+        );
+    }
+
     public function listAccounts(): array
     {
         $result = $this->request('GET', '/accounts', null, null, null, ['per_page' => 50]);

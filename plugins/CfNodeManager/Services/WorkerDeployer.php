@@ -97,6 +97,11 @@ class WorkerDeployer
             }
             $groupIds = array_values(array_unique(array_map('strval', $groupIds)));
 
+            // 0. 确保 Cloudflare 账号已初始化 workers.dev 子域，否则 schedules 接口会返回 10063
+            $domain->update(['deploy_step' => 'workers_subdomain']);
+            $subdomain = $cf->ensureWorkersSubdomain($accountId);
+            $this->log($domain, $action, 'workers_subdomain', 'success', 'workers.dev 子域已就绪：' . $subdomain);
+
             // 1. Xboard v2_server 节点
             $domain->update(['deploy_step' => 'xboard_node']);
             if ($serverId && $this->nodes->exists($serverId)) {

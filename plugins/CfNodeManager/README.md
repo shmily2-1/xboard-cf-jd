@@ -24,7 +24,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 ## 管理页面
 
-### 完整版自定义页面（v2.1.0）
+### 完整版自定义页面（v2.1.1）
 
 独立页面路由：`/{secure_path}/cf-node-manager`（默认 `/<后台路径>/cf-node-manager`）。页面包含：
 
@@ -72,6 +72,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 队列任务按顺序执行：
 
+0. 检查并自动初始化 Cloudflare 账号的 `workers.dev` 子域（新账号未初始化时 `schedules` 接口会返回 10063）
 1. 创建 Xboard `v2_server` VLESS 节点（初始禁用）
 2. 创建（或复用）Cloudflare KV Namespace
 3. 上传 Worker 脚本（含 `KV`、`MODE=multi`、`XB_BASE`、`XB_NODE_ID`、`XB_AUTH_TTL`、`XB_AUTH_STALE_MAX`、`XB_STATUS_INTERVAL`、`XB_FLUSH_BYTES`、`XB_TOKEN`、`ADMIN`）

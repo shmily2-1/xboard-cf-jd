@@ -69,6 +69,7 @@ Xboard 原生节点 API /api/v2/server/{user,push,report}
 2. 创建本地 `cf_accounts` / `cf_domains` 记录（状态 `pending`）
 3. 投递 `DeployCfNodeJob` 到 Horizon `default` 队列
 4. 队列任务步骤：
+   - `workers_subdomain`：检查并自动初始化 Cloudflare 账号 `workers.dev` 子域（新账号未初始化时 schedules 会返回 10063）
    - `xboard_node`：创建（或复用）Xboard `v2_server` VLESS 节点，初始禁用
    - `kv_namespace`：复用或创建 KV Namespace
    - `worker_upload`：上传 Worker（multipart `metadata` + `_worker.js`）
