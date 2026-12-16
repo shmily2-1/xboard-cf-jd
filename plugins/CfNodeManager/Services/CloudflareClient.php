@@ -74,6 +74,18 @@ class CloudflareClient
         );
     }
 
+    /**
+     * 启用 Worker 的 workers.dev 路由；未启用时自定义域仍可访问，但 Cron 触发器不会被激活。
+     */
+    public function enableWorkerSubdomain(string $accountId, string $workerName): void
+    {
+        $this->request(
+            'POST',
+            '/accounts/' . rawurlencode($accountId) . '/workers/scripts/' . rawurlencode($workerName) . '/subdomain',
+            ['enabled' => true, 'previews_enabled' => true]
+        );
+    }
+
     public function listAccounts(): array
     {
         $result = $this->request('GET', '/accounts', null, null, null, ['per_page' => 50]);

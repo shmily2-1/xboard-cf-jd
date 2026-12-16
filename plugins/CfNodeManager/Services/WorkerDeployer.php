@@ -182,7 +182,12 @@ class WorkerDeployer
             $uploadedWorker = true;
             $this->log($domain, $action, 'worker_upload', 'success', 'Worker 已上传：' . $workerName . '（' . strlen($source) . ' bytes，sha256 ' . substr($templateSha, 0, 12) . '…）');
 
-            // 4. Cron 心跳：每分钟触发 Worker scheduled() 刷新 Xboard last_check_at
+            // 3.1 启用 Worker 的 workers.dev 路由，否则 Cron 触发器不会激活
+            $domain->update(['deploy_step' => 'worker_subdomain']);
+            $cf->enableWorkerSubdomain($accountId, $workerName);
+            $this->log($domain, $action, 'worker_subdomain', 'success', 'Worker workers.dev 路由已启用（用于激活 Cron 触发器）');
+
+            // 4. Cron 心跳：定时触发 Worker scheduled() 刷新 Xboard last_check_at
             $domain->update(['deploy_step' => 'cron_schedule']);
             $cron = $domain->cron_expression ?: (string) ($this->config['worker_cron'] ?? '*/3 * * * *');
             $cf->putSchedules($accountId, $workerName, [['cron' => $cron]]);

@@ -73,6 +73,7 @@ Xboard 原生节点 API /api/v2/server/{user,push,report}
    - `xboard_node`：创建（或复用）Xboard `v2_server` VLESS 节点，初始禁用
    - `kv_namespace`：复用或创建 KV Namespace
    - `worker_upload`：上传 Worker（multipart `metadata` + `_worker.js`）
+   - `worker_subdomain`：启用 Worker 的 `workers.dev` 路由，否则 Cloudflare Cron 触发器不会激活
    - `cron_schedule`：`PUT .../schedules` 设置 `[{"cron":"*/3 * * * *"}]` 并回读
    - `custom_domain`：检查已有 Workers Domain，无冲突则绑定
    - `finalize`：更新模板哈希/部署时间，状态设为 `active`，按 `enabled` 更新节点可见性
