@@ -15,5 +15,7 @@ Route::prefix($prefix)->middleware(['admin'])->group(function () {
     Route::post('/redeploy', [NodeController::class, 'redeploy']);
     Route::post('/redeploy-all', [NodeController::class, 'redeployAll']);
     Route::post('/sync-token', [NodeController::class, 'syncToken']);
+    Route::get('/settings', [NodeController::class, 'settings']);
+    Route::post('/settings', [NodeController::class, 'saveSettings']);
     Route::get('/logs', [NodeController::class, 'logs']);
 });

@@ -261,6 +261,7 @@
         <button class="btn primary" id="addBtn" type="button">＋ 新增账号节点</button>
         <button class="btn" id="redeployAllBtn" type="button">全部重新部署（同步最新模板）</button>
         <button class="btn" id="syncTokenBtn" type="button">同步 Xboard Token</button>
+        <button class="btn" id="settingsBtn" type="button">通信设置</button>
     </div>
 
     <div class="table-wrap">
@@ -379,6 +380,73 @@
             <button class="btn" id="confirmCancel" type="button">取消</button>
             <button class="btn danger" id="confirmOk" type="button">确认</button>
         </div>
+    </div>
+</div>
+
+<!-- 通信与心跳设置弹窗 -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+        <div class="modal-head">
+            <div>
+                <h2>通信与心跳设置</h2>
+                <p>Worker 通过该根地址调用 Xboard 的 /api/v2/server/user、/push、/report 接口</p>
+            </div>
+            <button class="btn ghost small" data-close="settingsModal" type="button">关闭</button>
+        </div>
+        <form id="settingsForm">
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="field full">
+                        <label for="settingBase">Xboard 面板根地址（XB_BASE）*</label>
+                        <input type="text" id="settingBase" placeholder="https://xb.example.com" required />
+                        <div class="hint">填写 Cloudflare Worker 可访问的公网 HTTPS 根地址；如果使用 frpc/内网穿透，填映射后的公网根地址，不要包含 /f7dd48a3 等后台路径。保存后需重新部署全部节点才会写入 Worker。</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingAuthTtl">授权缓存秒数（XB_AUTH_TTL）</label>
+                        <input type="text" id="settingAuthTtl" inputmode="numeric" placeholder="60" />
+                        <div class="hint">5 到 3600 秒；越短封禁/到期生效越快</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingStaleMax">旧授权表容忍秒数（XB_AUTH_STALE_MAX）</label>
+                        <input type="text" id="settingStaleMax" inputmode="numeric" placeholder="180" />
+                        <div class="hint">不能小于授权缓存秒数</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingStatusInterval">在线状态心跳秒数（XB_STATUS_INTERVAL）</label>
+                        <input type="text" id="settingStatusInterval" inputmode="numeric" placeholder="120" />
+                        <div class="hint">30 到 290 秒，必须小于 Xboard 300 秒在线 TTL</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingCron">Worker Cron 心跳表达式</label>
+                        <input type="text" id="settingCron" placeholder="*/3 * * * *" />
+                        <div class="hint">默认每 3 分钟，必须小于 5 分钟离线阈值</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingFlushBytes">流量冲刷阈值（字节）</label>
+                        <input type="text" id="settingFlushBytes" inputmode="numeric" placeholder="1048576" />
+                        <div class="hint">默认 1 MiB；连接关闭时仍会最终冲刷</div>
+                    </div>
+                    <div class="field">
+                        <label for="settingCompatDate">Worker compatibility_date</label>
+                        <input type="text" id="settingCompatDate" placeholder="2025-11-04" />
+                        <div class="hint">格式 YYYY-MM-DD</div>
+                    </div>
+                    <div class="field full">
+                        <label class="check" for="settingsRedeploy">
+                            <input type="checkbox" id="settingsRedeploy" checked />
+                            <span>
+                                <span class="t">保存后重新部署全部节点</span>
+                                <span class="h" style="display:block">将新的 XB_BASE、心跳参数和 Worker 模板下发到已安装节点；仅修改参数也必须重新部署才会写入 Worker</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" data-close="settingsModal" type="button">取消</button>
+                <button class="btn primary" id="settingsSaveBtn" type="submit">保存设置</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -699,6 +767,59 @@
         }
     }
 
+    async function openSettings() {
+        try {
+            var res = await api('/settings');
+            var d = res.data || {};
+            $('settingBase').value = d.xb_base || '';
+            $('settingAuthTtl').value = d.xb_auth_ttl !== undefined ? d.xb_auth_ttl : '';
+            $('settingStaleMax').value = d.xb_auth_stale_max !== undefined ? d.xb_auth_stale_max : '';
+            $('settingStatusInterval').value = d.xb_status_interval !== undefined ? d.xb_status_interval : '';
+            $('settingCron').value = d.worker_cron || '';
+            $('settingFlushBytes').value = d.xb_flush_bytes !== undefined ? d.xb_flush_bytes : '';
+            $('settingCompatDate').value = d.worker_compat_date || '';
+            $('settingsRedeploy').checked = true;
+            openModal('settingsModal');
+        } catch (e) {
+            if (e && e.auth) showBanner(e.message, 'error', true);
+            showToast((e && e.message) || '加载设置失败', 'error');
+        }
+    }
+
+    async function submitSettings(ev) {
+        ev.preventDefault();
+        if (state.busy) return;
+        var body = {
+            xb_base: $('settingBase').value.trim(),
+            xb_auth_ttl: $('settingAuthTtl').value.trim(),
+            xb_auth_stale_max: $('settingStaleMax').value.trim(),
+            xb_status_interval: $('settingStatusInterval').value.trim(),
+            worker_cron: $('settingCron').value.trim(),
+            xb_flush_bytes: $('settingFlushBytes').value.trim(),
+            worker_compat_date: $('settingCompatDate').value.trim()
+        };
+        var btn = $('settingsSaveBtn');
+        var old = btn.textContent;
+        state.busy = true; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 保存中...';
+        try {
+            var res = await api('/settings', { method: 'POST', body: body });
+            var msg = (res && res.message) || '设置已保存';
+            if ($('settingsRedeploy').checked) {
+                var rr = await api('/redeploy-all', { method: 'POST', body: {} });
+                if (rr && rr.message) msg += '；' + rr.message;
+            }
+            closeModal('settingsModal');
+            showToast(msg, 'ok');
+            await refresh(true);
+            startRefreshTimer();
+        } catch (e) {
+            if (e && e.auth) showBanner(e.message, 'error', true);
+            showToast((e && e.message) || '保存设置失败', 'error');
+        } finally {
+            state.busy = false; btn.disabled = false; btn.textContent = old;
+        }
+    }
+
     function openLogs(record) {
         state.logsDomainId = record.id;
         $('logsSubtitle').textContent = '#' + record.id + ' · ' + record.node_name + ' · ' + record.hostname;
@@ -835,10 +956,13 @@
         }
         if (e.target === $('formModal')) closeModal('formModal');
         if (e.target === $('logsModal')) { state.logsDomainId = null; closeModal('logsModal'); }
+        if (e.target === $('settingsModal')) closeModal('settingsModal');
     });
 
     $('addBtn').addEventListener('click', function () { openForm(null); });
     $('nodeForm').addEventListener('submit', submitForm);
+    $('settingsBtn').addEventListener('click', openSettings);
+    $('settingsForm').addEventListener('submit', submitSettings);
     $('refreshBtn').addEventListener('click', function () { refresh(false); });
     $('logsRefreshBtn').addEventListener('click', function () { loadLogs(false); });
     $('searchInput').addEventListener('input', renderTable);

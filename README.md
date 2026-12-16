@@ -3,8 +3,8 @@
 Xboard 的 Cloudflare 多账号 VLESS 节点管理插件，把多个 Cloudflare 账号下的域名节点统一接入 Xboard 管理，自动部署基于 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel) 的多用户 Worker，并打通 Xboard 的节点、订阅、权限组、流量统计和在线人数统计。
 
 - 插件代码：`cf_node_manager`
-- 当前版本：`2.1.2`
-- 插件安装包：`dist/cf_node_manager-2.1.2.zip`
+- 当前版本：`2.1.3`
+- 插件安装包：`dist/cf_node_manager-2.1.3.zip`
 - 适用面板：[Xboard](https://github.com/cedar2025/Xboard)（Laravel 12 / PHP 8.2）
 
 > 本项目通过 Cloudflare Workers + Xboard 原生节点接口实现真实 VLESS 节点，不使用本地自建 Shadowsocks 节点替代，也不模拟用户授权和流量上报流程。
@@ -175,7 +175,7 @@ Token 在插件中使用 Laravel `APP_KEY` 对称加密后保存到数据库；�
 .
 ├── README.md
 ├── dist/
-│   └── cf_node_manager-2.1.2.zip        # 可直接上传到 Xboard 的插件安装包
+│   └── cf_node_manager-2.1.3.zip        # 可直接上传到 Xboard 的插件安装包
 ├── plugins/
 │   └── CfNodeManager/                   # 插件源码
 │       ├── config.json                  # 配置项、侧边栏菜单、原生 CRUD 声明
@@ -219,7 +219,7 @@ Token 在插件中使用 Laravel `APP_KEY` 对称加密后保存到数据库；�
 
 ### 第一步：安装插件
 
-在 Xboard 管理后台进入「插件管理」，上传 `dist/cf_node_manager-2.1.2.zip`，安装并启用 `cf_node_manager`。
+在 Xboard 管理后台进入「插件管理」，上传 `dist/cf_node_manager-2.1.3.zip`，安装并启用 `cf_node_manager`。
 
 插件会自动创建三张表：
 
@@ -414,6 +414,25 @@ Worker 上传时写入以下绑定：
 
 ---
 
+## 内网穿透与面板根地址
+
+如果 Xboard 所在机器没有公网 IP，或者通过 frp、Cloudflare Tunnel、反向代理提供给外网访问，只需要把插件的 `xb_base` 设置为 Worker 可访问的公网根地址：
+
+```text
+xb_base = https://xb.example.com
+```
+
+要求：
+
+- 填写面板根地址，不要包含 `/{secure_path}` 后台路径，例如不要填 `https://xb.example.com/f7dd48a3`。
+- 使用带有效证书的 HTTPS，优先标准 443 端口；`http://` 仅建议在受控内网测试使用。
+- 外部入口必须能访问 `/api/v2/server/user`、`/api/v2/server/push`、`/api/v2/server/report`。
+- 如果入口启用了 Cloudflare Access，需要放行 `/api/v2/server/*`，Worker 不会走浏览器登录流程。
+- 修改 `xb_base` 后，在页面「通信设置」勾选「保存后重新部署全部节点」，或手动点击「全部重新部署（同步最新模板）」，新地址才会写入已有 Worker。
+- `server_token` 仍然来自 Xboard 系统设置，不需要填写管理员密码；它会被写入 Worker 的 `XB_TOKEN` 绑定。
+
+---
+
 ## Worker 与 Xboard 通信机制
 
 Worker 在请求生命周期和定时任务中使用 Xboard 原生服务端接口：
@@ -449,6 +468,8 @@ POST /api/v2/{secure_path}/plugin/cf_node_manager/toggle
 POST /api/v2/{secure_path}/plugin/cf_node_manager/redeploy
 POST /api/v2/{secure_path}/plugin/cf_node_manager/redeploy-all
 POST /api/v2/{secure_path}/plugin/cf_node_manager/sync-token
+GET  /api/v2/{secure_path}/plugin/cf_node_manager/settings
+POST /api/v2/{secure_path}/plugin/cf_node_manager/settings
 GET  /api/v2/{secure_path}/plugin/cf_node_manager/logs
 ```
 
@@ -623,7 +644,7 @@ from pathlib import Path
 import zipfile
 
 root = Path('plugins/CfNodeManager')
-out = Path('dist/cf_node_manager-2.1.2.zip')
+out = Path('dist/cf_node_manager-2.1.3.zip')
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for p in sorted(root.rglob('*')):
         if p.is_file():
@@ -648,6 +669,13 @@ PY
 ---
 
 ## 版本记录
+
+### v2.1.3
+
+- 管理页面新增「通信设置」弹窗，可直接配置并保存 `xb_base`、授权缓存、在线心跳、Cron、流量阈值和 compatibility_date。
+- 新增 `GET/POST /api/v2/{secure_path}/plugin/cf_node_manager/settings` 管理接口。
+- 支持填写 frp、内网穿透、反向代理后的 Xboard 公网根地址；`xb_base` 会自动补全 `https://` 并校验根路径。
+- 支持保存设置后自动重新部署全部节点，使新的通信地址和 Worker 参数立即下发。
 
 ### v2.1.2
 

@@ -8,6 +8,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
 use Plugin\CfNodeManager\Services\CloudflareException;
 use Plugin\CfNodeManager\Services\NodeManager;
+use Plugin\CfNodeManager\Services\PluginSettings;
 use Plugin\CfNodeManager\Services\SecretCipher;
 
 class NodeController extends Controller
@@ -151,6 +152,31 @@ class NodeController extends Controller
             $message = SecretCipher::redact($e->getMessage());
             Log::error('CfNodeManager syncToken failed', ['error' => $message]);
             return response()->json(['message' => '同步 Token 失败：' . $message], 422);
+        }
+    }
+
+    public function settings(): JsonResponse
+    {
+        return response()->json([
+            'data' => PluginSettings::all(),
+        ]);
+    }
+
+    public function saveSettings(Request $request): JsonResponse
+    {
+        try {
+            $settings = PluginSettings::update($request->all());
+            return response()->json([
+                'status' => 'success',
+                'message' => '通信与心跳设置已保存，重新部署后生效',
+                'data' => $settings,
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            $message = SecretCipher::redact($e->getMessage());
+            Log::error('CfNodeManager save settings failed', ['error' => $message]);
+            return response()->json(['message' => '保存设置失败：' . $message], 422);
         }
     }
 

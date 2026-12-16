@@ -24,7 +24,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 ## 管理页面
 
-### 完整版自定义页面（v2.1.2）
+### 完整版自定义页面（v2.1.3）
 
 独立页面路由：`/{secure_path}/cf-node-manager`（默认 `/<后台路径>/cf-node-manager`）。页面包含：
 
@@ -33,6 +33,7 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 - 新增/编辑弹窗：字段与原生表单一致，Token 输入后加密保存、不回显
 - 行内操作：查看实时部署日志、重新部署、启用/停用、编辑、删除
 - 批量操作：「全部重新部署（同步最新模板）」「同步 Xboard Token」（读取当前 `server_token` 重新上传所有 Worker）
+- 通信设置弹窗：在页面直接填写或修改 Xboard 面板根地址（`xb_base`，支持 frp/内网穿透后的公网根地址）、授权缓存、在线心跳、Cron 和流量阈值，并可勾选保存后自动重新部署全部节点
 - 每 3 秒自动刷新记录、统计与打开中的日志
 
 页面是独立的无构建 HTML/CSS/JS，读取 Xboard 管理后台同源 localStorage 中的管理员 Token 调用插件 API；API 全部经过 Xboard `admin` 中间件校验。
@@ -91,7 +92,9 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 ## 插件配置项
 
-- `xb_base`：Worker 调用的 Xboard 基址（建议 HTTPS；请填写实际可访问的地址）
+可以在管理页面点击「通信设置」直接修改以下配置；也可以在 Xboard 插件管理配置中修改。`xb_base` 支持填写公网面板地址、反向代理地址或 frp/Cloudflare Tunnel 映射后的 HTTPS 根地址（只填根地址，不要包含 `/{secure_path}` 后台路径）：修改 `xb_base` 或心跳参数后，需要重新部署既有 Worker 才会写入新的 binding；在「通信设置」中勾选「保存后重新部署全部节点」会自动触发。
+
+- `xb_base`：Worker 调用的 Xboard 面板根地址（例如 `https://xb.example.com`；建议 HTTPS；frp 内网穿透填映射后的公网根地址）
 - `xb_auth_ttl`：Worker 授权表缓存秒数，默认 `60`（吊销/到期最晚延迟约 60 秒生效）
 - `xb_auth_stale_max`：Xboard 不可用时旧授权表最长容忍秒数，默认 `180`
 - `xb_status_interval`：Worker 在线状态心跳秒数，默认 `120`（Xboard 在线状态 TTL 同步为 300 秒）
