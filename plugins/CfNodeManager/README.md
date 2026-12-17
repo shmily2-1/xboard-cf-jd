@@ -104,6 +104,10 @@ Xboard 功能插件：管理多个 Cloudflare 账号与域名节点，自动部�
 
 流量上报说明：每个活跃连接会在 Worker 内存中累计上下行字节，并在固定时间窗到期时统一写入 Xboard 待补报队列后推送；用户关闭连接时会触发一次最终上报。由于没有额外的字节安全上限，单次按时间窗口批量上报的数据量取决于该窗口内的实际流量；孤立实例被 Cloudflare 回收时，尚未上报的内存计数可能丢失。
 
+## Windows SSL 兼容性
+
+在 Windows 上使用 PHP cURL + OpenSSL 调用 Cloudflare API 时，如果 PHP 没有自带可用的 PEM CA 证书包，可能出现 `cURL error 60: SSL certificate problem: unable to get local issuer certificate`。`CloudflareClient::request()` 在 Windows 且 PHP 支持 `CURLSSLOPT_NATIVE_CA` 时启用 Windows 系统原生可信证书库，同时保持 HTTPS 证书与主机名校验、禁止自动跟随 HTTP 重定向；Linux 和 macOS 保持原有 CA 验证方式。该修复不需要关闭 `verify`，也不需要修改全局 PHP 配置。
+
 ## 日志与排查
 
 - 每条记录列表显示部署状态、Xboard 节点在线状态、在线人数、最近错误

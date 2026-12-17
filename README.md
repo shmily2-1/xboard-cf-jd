@@ -602,6 +602,12 @@ finalize success
 
 并在 Xboard 节点管理确认节点启用、用户订阅已包含该节点、节点心跳正常更新。
 
+### 10. Windows 环境报 cURL error 60 SSL 证书错误
+
+**原因**：Windows 下的 PHP/OpenSSL 可能没有配置可用的 CA 证书包，导致验证 Cloudflare API HTTPS 证书时提示 `unable to get local issuer certificate (20)`。
+
+**处理**：当前版本的 `CloudflareClient::request()` 已在 Windows 且 PHP 支持 `CURLSSLOPT_NATIVE_CA` 时启用 Windows 原生可信证书库，保留 HTTPS 证书和主机名校验并禁止自动跟随 HTTP 重定向；Linux 和 macOS 保持原有 CA 验证方式。无需关闭 SSL 校验，也不需要修改全局 `php.ini`。
+
 ---
 
 ## 升级、卸载与回滚

@@ -364,7 +364,18 @@ class CloudflareClient
         $pending = Http::withToken($this->token)
             ->acceptJson()
             ->timeout($this->timeout)
-            ->connectTimeout(10);
+            ->connectTimeout(10)
+            ->withoutRedirecting();
+
+        // Windows PHP/OpenSSL may not ship a PEM bundle.
+        // Keep peer and host verification enabled.
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
+            $pending->withOptions([
+                'curl' => [
+                    CURLOPT_SSL_OPTIONS => CURLSSLOPT_NATIVE_CA,
+                ],
+            ]);
+        }
 
         try {
             if ($rawBody !== null) {
